@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yeshwanth Kumar Domala — Portfolio</title>
+<meta name="description" content="Yeshwanth Kumar Domala — developer building WebGPU worlds, apps and tools. 3D interactive portfolio.">
+<meta name="theme-color" content="#05060f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#05060f; --ink:#eef1ff; --muted:#8d93b8; --accent:#7cf7ff; --accent2:#b18cff; --card:rgba(14,16,38,.78); --line:rgba(124,247,255,.25);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+  canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .brand{font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.12em;color:var(--accent);text-transform:uppercase}
+  nav{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+  nav button,nav a{font:500 13px 'Space Grotesk',sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);padding:8px 12px;border-radius:999px;cursor:pointer;text-decoration:none;backdrop-filter:blur(8px)}
+  nav button:hover,nav a:hover{border-color:var(--accent);color:var(--accent)}
+  .hero{max-width:560px}
+  .hero h1{font-size:clamp(34px,7vw,72px);line-height:.95;font-weight:700;letter-spacing:-.02em}
+  .hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{margin-top:12px;color:var(--muted);font-size:clamp(14px,2.2vw,17px);line-height:1.5}
+  .hint{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);margin-top:14px;letter-spacing:.08em}
+  .card{position:fixed;right:20px;bottom:max(20px,env(safe-area-inset-bottom));width:min(380px,calc(100% - 40px));background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;backdrop-filter:blur(16px);transform:translateY(20px);opacity:0;pointer-events:none;transition:.35s ease}
+  .card.open{transform:none;opacity:1;pointer-events:auto}
+  .card .tag{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:.1em;text-transform:uppercase}
+  .card h2{font-size:26px;margin:6px 0 10px}
+  .card p{color:#c6cbef;line-height:1.55;font-size:15px}
+  .card .stack{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+  .card .stack span{font:12px 'JetBrains Mono',monospace;padding:4px 8px;border-radius:6px;background:rgba(124,247,255,.08);color:var(--accent)}
+  .card .row{display:flex;gap:10px;margin-top:18px;align-items:center}
+  .card a.btn{flex:1;text-align:center;padding:11px;border-radius:12px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#05060f;font-weight:700;text-decoration:none}
+  .card button.close{width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+  .label{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.06em;color:var(--ink);padding:5px 9px;border-radius:8px;background:rgba(5,6,15,.55);border:1px solid rgba(255,255,255,.1);white-space:nowrap;transform:translate(-50%,-50%);transition:opacity .2s,border-color .2s}
+  .label:hover,.label.active{border-color:var(--accent);color:var(--accent)}
+  .loader{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:10;transition:opacity .6s}
+  .loader.done{opacity:0;pointer-events:none}
+  .loader div{font-family:'JetBrains Mono',monospace;color:var(--accent);letter-spacing:.2em;font-size:12px}
+  .fallback{display:none;padding:32px 20px;overflow:auto;height:100%}
+  .fallback h1{font-size:40px}
+  .fallback ul{margin-top:20px;list-style:none;display:grid;gap:14px}
+  .fallback li{padding:16px;border:1px solid var(--line);border-radius:12px}
+  .fallback a{color:var(--accent)}
+  @media (max-width:640px){
+    .card{right:12px;left:12px;width:auto}
+    nav button.hide-sm{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){ .card{transition:none} }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div class="loader" id="loader"><div>BOOTING BRAINNODES…</div></div>
+<canvas id="scene"></canvas>
+
+<div class="hud" id="hud">
+  <header>
+    <div class="brand">// yeshwanth.dev</div>
+    <nav>
+      <button data-go="about" class="hide-sm">About</button>
+      <button data-go="home">Home</button>
+      <a href="https://github.com/yeshwanthkumardomala" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://instagram.com/yesh_fricky__" target="_blank" rel="noopener">Instagram</a>
+    </nav>
+  </header>
+  <div class="hero" id="hero">
+    <h1>Yeshwanth<br><span>Kumar Domala</span></h1>
+    <p>Developer building WebGPU worlds, real‑time apps and creative tools. Every glowing node here is something I've built.</p>
+    <div class="hint">DRAG TO ORBIT · SCROLL / PINCH TO ZOOM · TAP A NODE</div>
+  </div>
+</div>
+
+<div class="card" id="card" aria-live="polite">
+  <div class="tag" id="cTag"></div>
+  <h2 id="cTitle"></h2>
+  <p id="cDesc"></p>
+  <div class="stack" id="cStack"></div>
+  <div class="row">
+    <a class="btn" id="cLink" target="_blank" rel="noopener">View on GitHub ↗</a>
+    <button class="close" id="cClose" aria-label="Close">✕</button>
+  </div>
+</div>
+
+<div id="labels"></div>
+<div class="fallback" id="fallback"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const GH = 'https://github.com/yeshwanthkumardomala';
+const PROJECTS = [
+  { id:'chorus', title:'Chorus', tag:'Audio · Realtime', color:0x7cf7ff,
+    desc:'Multi-device synced audio player — many phones and speakers playing one track in perfect time.',
+    stack:['WebAudio','WebSockets','Sync'], link:`${GH}/Chorus` },
+  { id:'circux', title:'CIRCUX OS', tag:'Web OS · Events', color:0xb18cff,
+    desc:'An event-operations web OS: a desktop-style workspace for running live events end to end.',
+    stack:['Web','Dashboard','Ops'], link:`${GH}/circux-os` },
+  { id:'pairy', title:'Pairy', tag:'Phone ↔ PC', color:0xff7ab8,
+    desc:'Turn your phone into a PC dock — merges WinDock, Tara, Hubuddy and PhoneBox into one master app.',
+    stack:['Android','Desktop','Bridge'], link:`${GH}/pairy` },
+  { id:'rattle', title:'RattleApp', tag:'App · v2.7', color:0xffc266,
+    desc:'RattleApp, currently evolving on its v2.7 branch.',
+    stack:['App','Mobile'], link:`${GH}/RattleApp` },
+  { id:'ydotcode', title:'YDOTCODE', tag:'Vision · Security', color:0x7dffa8,
+    desc:'A visual marker and watermark identification system for tagging and verifying content.',
+    stack:['Computer Vision','Markers'], link:`${GH}/Ydotcode` },
+  { id:'terra', title:'TerraExplorer', tag:'WebGPU · Procedural', color:0x66b3ff,
+    desc:'A WebGPU outdoor terrain explorer — procedural landscapes rendered live in the browser.',
+    stack:['WebGPU','WGSL','Procedural'], link:GH },
+  { id:'mecha', title:'Mecha Shiva', tag:'3D · Character', color:0xff6b5e,
+    desc:'The Guardian Protocol — an original four-armed robot Shiva with an interactive 3D web experience.',
+    stack:['3D','WebGL','Character'], link:GH },
+];
+
+// ---------- fallback if WebGL missing ----------
+function webglOK(){ try{ const c=document.createElement('canvas'); return !!(c.getContext('webgl2')||c.getContext('webgl')); }catch{ return false; } }
+if(!webglOK()){
+  document.getElementById('loader').classList.add('done');
+  document.getElementById('hud').style.display='none';
+  const fb=document.getElementById('fallback'); fb.style.display='block'; document.body.style.overflow='auto';
+  fb.innerHTML=`<h1>Yeshwanth Kumar Domala</h1><p style="color:#8d93b8;margin-top:8px">Developer building WebGPU worlds, apps and tools.</p><ul>${PROJECTS.map(p=>`<li><b>${p.title}</b> — ${p.desc}<br><a href="${p.link}">GitHub ↗</a></li>`).join('')}</ul>`;
+  throw new Error('no webgl');
+}
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobile = matchMedia('(max-width:640px)').matches;
+
+// ---------- renderer / scene ----------
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05060f, 0.018);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 400);
+const HOME = new THREE.Vector3(0, 6, isMobile ? 46 : 34);
+camera.position.copy(HOME);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.06;
+controls.minDistance = 10; controls.maxDistance = 80; controls.enablePan = false;
+controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.35;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.1, 0.6, 0.12);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// ---------- starfield ----------
+{
+  const n = isMobile ? 2500 : 6000, pos = new Float32Array(n*3), col = new Float32Array(n*3);
+  const c = new THREE.Color();
+  for(let i=0;i<n;i++){
+    const r = 60 + Math.random()*140, t = Math.random()*Math.PI*2, p = Math.acos(2*Math.random()-1);
+    pos.set([r*Math.sin(p)*Math.cos(t), r*Math.cos(p), r*Math.sin(p)*Math.sin(t)], i*3);
+    c.setHSL(0.55 + Math.random()*0.2, 0.6, 0.5 + Math.random()*0.4); col.set([c.r,c.g,c.b], i*3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color', new THREE.BufferAttribute(col,3));
+  const stars = new THREE.Points(g, new THREE.PointsMaterial({ size:0.35, vertexColors:true, transparent:true, opacity:.8, depthWrite:false }));
+  stars.name='stars'; scene.add(stars);
+}
+
+// ---------- core brain node (shader) ----------
+const coreMat = new THREE.ShaderMaterial({
+  uniforms:{ uTime:{value:0} },
+  vertexShader:`
+    uniform float uTime; varying vec3 vN; varying float vD;
+    float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
+    float noise(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+                 mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    void main(){ vN=normal; float d=noise(position*1.2+uTime*.4)*.6+noise(position*3.+uTime)*.2; vD=d;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*d,1.); }`,
+  fragmentShader:`
+    varying vec3 vN; varying float vD;
+    void main(){ vec3 a=vec3(.49,.97,1.), b=vec3(.69,.55,1.); vec3 c=mix(b,a,vD*1.4);
+      float rim=pow(1.-abs(vN.z),2.); gl_FragColor=vec4(c*(.5+rim*1.4),1.); }`,
+  wireframe:true
+});
+const core = new THREE.Mesh(new THREE.IcosahedronGeometry(3.2, 12), coreMat);
+scene.add(core);
+const coreGlow = new THREE.Mesh(new THREE.SphereGeometry(2.2, 32, 32), new THREE.MeshBasicMaterial({ color:0x2a1f66 }));
+scene.add(coreGlow);
+
+// ---------- project nodes ----------
+const nodes = [], group = new THREE.Group(); scene.add(group);
+const labelsEl = document.getElementById('labels');
+PROJECTS.forEach((p,i)=>{
+  const a = i / PROJECTS.length * Math.PI*2;
+  const r = 14 + (i%2)*4, y = Math.sin(i*1.7)*5;
+  const base = new THREE.Vector3(Math.cos(a)*r, y, Math.sin(a)*r);
+  const mat = new THREE.MeshBasicMaterial({ color:p.color });
+  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), mat);
+  mesh.position.copy(base); mesh.userData = { ...p, base, phase:Math.random()*6.28 };
+  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 1), new THREE.MeshBasicMaterial({ color:p.color, wireframe:true, transparent:true, opacity:.35 }));
+  mesh.add(shell);
+  group.add(mesh); nodes.push(mesh);
+
+  const lbl = document.createElement('div'); lbl.className='label'; lbl.textContent=p.title;
+  lbl.addEventListener('click', e=>{ e.stopPropagation(); focusNode(mesh); });
+  labelsEl.appendChild(lbl); mesh.userData.label = lbl;
+});
+
+// connections: core->node + ring between neighbours, with flowing pulses
+const linkMat = new THREE.LineBasicMaterial({ color:0x7cf7ff, transparent:true, opacity:.22 });
+const links = [];
+function addLink(aFn, bFn){
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const line = new THREE.Line(g, linkMat); scene.add(line);
+  const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color:0xffffff }));
+  scene.add(pulse);
+  links.push({ line, pulse, aFn, bFn, t:Math.random(), s:0.15+Math.random()*0.25 });
+}
+const zero = new THREE.Vector3();
+nodes.forEach((n,i)=>{
+  addLink(()=>zero, ()=>n.position);
+  addLink(()=>n.position, ()=>nodes[(i+1)%nodes.length].position);
+});
+
+// floating ambient particles around the network
+const dust = (()=>{ const n=400, pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++) pos.set([(Math.random()-.5)*60,(Math.random()-.5)*30,(Math.random()-.5)*60], i*3);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const m=new THREE.Points(g,new THREE.PointsMaterial({ size:.12, color:0xb18cff, transparent:true, opacity:.6 })); scene.add(m); return m; })();
+
+// ---------- interaction ----------
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let downAt = null, focused = null;
+const camTarget = { pos:null, look:new THREE.Vector3() };
+
+canvas.addEventListener('pointerdown', e=>{ downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e=>{
+  if(!downAt) return; const moved = Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]); downAt=null;
+  if(moved > 6) return;
+  ptr.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(nodes, true)[0];
+  if(hit){ let o=hit.object; while(!nodes.includes(o)) o=o.parent; focusNode(o); }
+  else if(hit === undefined && focused) goHome();
+});
+canvas.addEventListener('pointermove', e=>{
+  ptr.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(ptr, camera);
+  canvas.style.cursor = ray.intersectObjects(nodes, true).length ? 'pointer' : 'grab';
+});
+
+const card = document.getElementById('card'), hero = document.getElementById('hero');
+function focusNode(n){
+  focused = n; controls.autoRotate = false;
+  const d = n.userData;
+  document.getElementById('cTag').textContent = d.tag;
+  document.getElementById('cTitle').textContent = d.title;
+  document.getElementById('cDesc').textContent = d.desc;
+  document.getElementById('cStack').innerHTML = d.stack.map(s=>`<span>${s}</span>`).join('');
+  document.getElementById('cLink').href = d.link;
+  card.classList.add('open'); hero.style.opacity = isMobile ? 0 : .35;
+  const dir = n.position.clone().normalize();
+  camTarget.pos = n.position.clone().add(dir.multiplyScalar(9)).add(new THREE.Vector3(0,2.5,0));
+  camTarget.look.copy(n.position);
+  nodes.forEach(m=>m.userData.label.classList.toggle('active', m===n));
+}
+function goHome(){
+  focused = null; card.classList.remove('open'); hero.style.opacity = 1;
+  camTarget.pos = HOME.clone(); camTarget.look.set(0,0,0);
+  controls.autoRotate = !reduce;
+  nodes.forEach(m=>m.userData.label.classList.remove('active'));
+}
+function showAbout(){
+  focused = null; controls.autoRotate=false;
+  document.getElementById('cTag').textContent = 'About · BrainNodes';
+  document.getElementById('cTitle').textContent = 'Hi, I\'m Yeshwanth';
+  document.getElementById('cDesc').textContent = 'I build at the edge of graphics and product — procedural WebGPU worlds, synced real-time audio, phone-as-PC tooling and computer vision. I run the BrainNodes GitHub org and I\'m starting Sidya Labs.';
+  document.getElementById('cStack').innerHTML = ['WebGPU','Three.js','JavaScript','Android','Supabase','Vercel'].map(s=>`<span>${s}</span>`).join('');
+  document.getElementById('cLink').href = GH;
+  card.classList.add('open'); hero.style.opacity = isMobile ? 0 : .35;
+  camTarget.pos = new THREE.Vector3(0, 2, 12); camTarget.look.set(0,0,0);
+}
+document.getElementById('cClose').onclick = goHome;
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=> b.dataset.go==='about' ? showAbout() : goHome());
+addEventListener('keydown', e=>{ if(e.key==='Escape') goHome(); });
+
+// ---------- loop ----------
+const clock = new THREE.Clock(), tmp = new THREE.Vector3();
+function tick(){
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  coreMat.uniforms.uTime.value = t;
+  core.rotation.y += dt*.15; core.rotation.x += dt*.05;
+  if(!reduce) group.rotation.y += dt*.04;
+  dust.rotation.y -= dt*.02;
+  scene.getObjectByName('stars').rotation.y += dt*.005;
+
+  nodes.forEach(n=>{
+    const u=n.userData; n.position.y = u.base.y + Math.sin(t*.8+u.phase)*.6;
+    n.rotation.x += dt*.5; n.rotation.y += dt*.7;
+    n.children[0].rotation.y -= dt*.4;
+    const s = n===focused ? 1.35 : 1; n.scale.lerp(tmp.set(s,s,s), .1);
+  });
+
+  const wa = new THREE.Vector3(), wb = new THREE.Vector3();
+  links.forEach(l=>{
+    wa.copy(l.aFn()); wb.copy(l.bFn());
+    if(l.aFn()!==zero) group.localToWorld(wa); group.localToWorld(wb);
+    const p = l.line.geometry.attributes.position; p.setXYZ(0,wa.x,wa.y,wa.z); p.setXYZ(1,wb.x,wb.y,wb.z); p.needsUpdate=true;
+    l.t = (l.t + dt*l.s) % 1; l.pulse.position.lerpVectors(wa, wb, l.t);
+  });
+
+  if(camTarget.pos){
+    const look = camTarget.look.clone(); if(focused) group.localToWorld(look.copy(focused.position));
+    camera.position.lerp(focused ? group.localToWorld(camTarget.pos.clone()) : camTarget.pos, .05);
+    controls.target.lerp(look, .08);
+    if(camera.position.distanceTo(focused ? group.localToWorld(camTarget.pos.clone()) : camTarget.pos) < .2 && !focused) camTarget.pos = null;
+  }
+  controls.update();
+
+  // labels
+  nodes.forEach(n=>{
+    n.getWorldPosition(tmp); tmp.y += 2.4; tmp.project(camera);
+    const el = n.userData.label, vis = tmp.z < 1;
+    el.style.opacity = vis ? 1 : 0;
+    el.style.transform = `translate(${(tmp.x*.5+.5)*innerWidth}px, ${(-tmp.y*.5+.5)*innerHeight}px) translate(-50%,-50%)`;
+  });
+
+  composer.render();
+  requestAnimationFrame(tick);
+}
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+tick();
+setTimeout(()=>document.getElementById('loader').classList.add('done'), 400);
+</script>
+</body>
+</html>
